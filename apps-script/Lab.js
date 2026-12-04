@@ -218,7 +218,9 @@ function trainChallenger_(review, pool, camp) {
     campScore_(x.dna, pool, camp.tl, camp.cfg))).filter(x => x.trades >= MIN_PARENT_TRADES);
   const champ = rivals.sort((x, y) => robust(y) - robust(x))[0];
   const liveBest = best;
-  if (champ && field.length && robust(champ) > robust(best) && champ.exam > 0) {
+  // A camp genome replaces the live-bred child only if it is better on BOTH stretches: the training days and the
+  // unseen recent days. (Comparing min(train, exam) let Season 8's Nyxa win with a worse exam than the live child.)
+  if (champ && field.length && champ.exam > best.exam && champ.fit > best.fit && champ.exam > 0) {
     champ.b.dna.params.universe = pool;
     champ.b.lessons = ['🧬 Evolved in the camp over ' + ce.gen + ' simulated generations of natural selection on the past ' + camp.tl.days.length + ' days of real prices.',
       'It beat the champions\' own bred sibling where it counts: on the last ' + (camp.tl.days.length - campSplit_(camp.tl)) + ' days, which no camp generation was selected on (' +
