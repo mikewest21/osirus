@@ -548,27 +548,34 @@ function stratCal_(c) {
   return o;
 }
 
-// 🐻 Bear-market hunter: when SPY is in a downtrend (under its 50-day average, with the 20-day under the 50-day and a
-// falling week), buy the inverse ETFs, which gain as stocks fall. Cover when SPY climbs back over its 20-day
-// average (plus a small band so a price sitting on the line doesn't flip him in and out), or on a stop.
+// 🐻 Bear-market hunter: when a market is in a downtrend (its index or coin under the 50-day average, with the 20-day
+// under the 50-day and a falling week), buy the bets against it: inverse ETFs SH/PSQ for stocks, short tokens BTC-S/ETH-S
+// for crypto, which gain as it falls. Cover when it climbs back over its 20-day average (plus a small band, so a price
+// sitting on the line doesn't flip him in and out), or on a stop.
 function stratGus_(c) {
-  const P = c.params, o = [], spy = c.bySym.SPY;
-  const inv = c.assets.filter(a => INVERSE[a.sym]);
-  if (!spy || !spy.sma20 || !spy.sma50) { inv.forEach(a => seen_(c, a.sym, false, 'not enough SPY history to read the trend')); return o; }
-  const off50 = spy.price / spy.sma50 - 1, bear = spy.price < spy.sma50 && spy.sma20 < spy.sma50 && (spy.ret5 || 0) < 0;
-  const recovered = spy.price > spy.sma20 * (1 + P.band);
-  const weather = 'SPY ' + pct_(off50) + ' vs its 50-day average, 20-day ' + (spy.sma20 < spy.sma50 ? 'under' : 'over') + ' the 50-day, ' + pct_(spy.ret5 || 0) + ' this week';
+  const P = c.params, o = [];
+  const read = s => {
+    const b = c.bySym[INVERSE[s]];
+    if (!b || !b.sma20 || !b.sma50) return null;
+    return { b, bear: b.price < b.sma50 && b.sma20 < b.sma50 && (b.ret5 || 0) < 0, recovered: b.price > b.sma20 * (1 + P.band),
+      why: b.sym + ' ' + pct_(b.price / b.sma50 - 1) + ' vs its 50-day average, 20-day ' + (b.sma20 < b.sma50 ? 'under' : 'over') + ' the 50-day, ' + pct_(b.ret5 || 0) + ' this week' };
+  };
   Object.keys(c.holdings).forEach(s => {
     const a = c.bySym[s];
     if (!a) return;
-    const g = a.price / c.holdings[s].avgCost - 1;
+    const g = a.price / c.holdings[s].avgCost - 1, w = INVERSE[s] ? read(s) : null;
+    const stop = a.type === 'crypto' ? Math.max(0.1, P.stop) : P.stop;   // crypto swings ~3× wider than stocks
     if (!INVERSE[s]) o.push({ sym: s, side: 'SELL', frac: 1, why: s + ' is not a bet against the market' });
-    else if (g <= -P.stop) o.push({ sym: s, side: 'SELL', frac: 1, why: 'the rally hit my ' + pct_(P.stop, true) + ' stop on ' + s + ' (' + pct_(g) + ')', urgent: true });
-    else if (recovered) o.push({ sym: s, side: 'SELL', frac: 1, why: 'SPY climbed back over its 20-day average; covering ' + s + ' at ' + pct_(g) });
-    else kept_(c, s, pct_(g) + ' on the short side; ' + weather);
+    else if (g <= -stop) o.push({ sym: s, side: 'SELL', frac: 1, why: 'the rally hit my ' + pct_(stop, true) + ' stop on ' + s + ' (' + pct_(g) + ')', urgent: true });
+    else if (w && w.recovered) o.push({ sym: s, side: 'SELL', frac: 1, why: w.b.sym + ' climbed back over its 20-day average; covering ' + s + ' at ' + pct_(g) });
+    else kept_(c, s, pct_(g) + ' on the short side' + (w ? '; ' + w.why : ''));
   });
-  inv.filter(a => !c.holdings[a.sym] && seen_(c, a.sym, bear && a.tradable, (bear ? 'downtrend: ' : 'no downtrend: ') + weather))
-    .forEach(a => o.push({ sym: a.sym, side: 'BUY', usd: c.equity * P.size, why: 'stocks are sliding (' + weather + '); ' + a.sym + ' rises as they fall' }));
+  c.assets.filter(a => INVERSE[a.sym] && !c.holdings[a.sym]).forEach(a => {
+    const w = read(a.sym);
+    if (!w) { seen_(c, a.sym, false, 'not enough ' + INVERSE[a.sym] + ' history to read the trend'); return; }
+    if (seen_(c, a.sym, w.bear && a.tradable, (w.bear ? 'downtrend: ' : 'no downtrend: ') + w.why))
+      o.push({ sym: a.sym, side: 'BUY', usd: c.equity * P.size, why: w.b.sym + ' is sliding (' + w.why + '); ' + a.sym + ' rises as it falls' });
+  });
   return o;
 }
 

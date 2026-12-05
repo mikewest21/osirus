@@ -56,7 +56,7 @@ const FOUNDERS = {
   TREND: { house: 'Longshell',    dna: dna_({ trend: 1, momentum: 0.3 }, { positionSize: 0.3, sellThreshold: -0.1, stopLoss: 0.12 }) },
   VOLT:  { house: 'Evenkeel',     dna: dna_({ calm: 1, dca: 0.5 }, { positionSize: 0.35, maxPositions: 2, stopLoss: 0 }) },
   CAL:   { house: 'Almanac',      dna: dna_({ calendar: 1, dca: 0.3 }, { positionSize: 0.4, stopLoss: 0 }) },
-  BEAR:  { house: 'Ursa',         dna: dna_({ bear: 1 }, { positionSize: 0.4, stopLoss: 0.06, universe: 'stock' }) }
+  BEAR:  { house: 'Ursa',         dna: dna_({ bear: 1 }, { positionSize: 0.4, stopLoss: 0.06 }) }
 };
 
 // Genomes saved before a gene existed get it at 0, so old Challengers keep trading exactly as before.

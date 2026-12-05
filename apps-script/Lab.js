@@ -98,6 +98,7 @@ function labTimeline_(cfg) {
       const today = h[j] && h[j].key === key ? h[j] : null;
       const before = h.slice(0, j).map(x => x.bar), live = today ? today.bar[0] : before[before.length - 1][0];
       assets.push(buildAsset_(u, { bars: before }, live, !!today, now));
+      Object.keys(SHORTS).filter(s => SHORTS[s].of === u.sym).forEach(s => assets.push(shortAsset_(s, { bars: before }, live, !!today, cfg, now.getTime())));
     });
     if (!assets.length) continue;
     const bySym = {}; assets.forEach(a => bySym[a.sym] = a);

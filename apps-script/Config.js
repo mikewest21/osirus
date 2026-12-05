@@ -34,6 +34,7 @@ const DEFAULT_CONFIG = [
   ['PDT_MAX', 3, 'Day trades allowed per rolling 5 business days under the limit'],
   ['WASH_SALE_DAYS', 30, 'Stocks only: a loss is disallowed if the same stock is bought within this many days before or after; it moves into the new shares\' tax basis. 0 = off'],
   ['CAMP_MINUTES_PER_DAY', 20, 'Evolution camp: minutes per day of simulated natural selection on the past year (counts toward Apps Script\'s daily trigger time). 0 = off'],
+  ['SHORT_FUNDING_DAILY', 0.0003, 'Crypto short tokens (BTC-S, ETH-S): daily funding fee, as on perpetual futures (0.0003 = 0.03%/day ≈ 11%/yr)'],
   ['STOP_COOLDOWN_HOURS', 24, 'After a stop-loss, a bot waits this many hours before buying that asset back. 0 = off'],
   ['TAX_WAIT_DAYS', 30, 'Bots hold a winner up to this many extra days if that makes it long-term (lower tax). Stop-losses still sell at once. 0 = off'],
   ['REQUIRE_MARKET_HOURS', true, 'Stocks only trade 9:30–16:00 ET on weekdays (holidays not detected)'],
@@ -125,15 +126,23 @@ const BOTS = [
     bio: 'Keeps a farmer’s almanac for markets. Plants on the last day of the month and harvests three days later.',
     lines: { buy: ['By the almanac, the month is turning. Planting now.', 'Pay-day money’s coming. Always does.'],
              sell: ['Harvest’s in. Back on the porch till month’s end.', 'Window’s closed. The almanac says rest.'] } },
-  { id: 'BEAR', name: 'Grizzly Gus', emoji: '🐻', pools: ['stock'],
-    strategy: 'Bear-market hunter: when the stock market trends down, buys inverse ETFs (SH, PSQ) that rise as it falls; covers when it recovers',
+  { id: 'BEAR', name: 'Grizzly Gus', emoji: '🐻',
+    strategy: 'Bear-market hunter: when a market trends down, buys the bets against it (inverse ETFs SH/PSQ, crypto shorts BTC-S/ETH-S) that rise as it falls; covers when it recovers',
     bio: 'A gruff mountain trapper who loves a falling market. Hibernates through rallies and wakes up hungry when stocks slide.',
     lines: { buy: ['Market’s sliding. Time to feast.', 'Red candles? That’s dinner.'],
              sell: ['Bulls are back. Back to the den.', 'Feast’s over. Hibernating.'] } }
 ];
 
 // Inverse ETFs and the index each one moves against. They rise when that index falls, so buying them is a bet on a decline.
-const INVERSE = { SH: 'SPY', PSQ: 'SPY' };
+const INVERSE = { SH: 'SPY', PSQ: 'SPY', 'BTC-S': 'BTC', 'ETH-S': 'ETH' };
+
+// 🩳 Crypto short tokens (Dec 2026). Each is an "inverse" contract on its coin: price = k ÷ coin price, so it rises as
+// the coin falls (+35% if BTC drops 26%, −21% if BTC rises 26%), like holding a short on Coinbase's crypto futures.
+// A daily funding fee (SHORT_FUNDING_DAILY, as on perpetual futures) is charged by letting the price decay from
+// SHORT_EPOCH. Stateless: every price, past or live, comes from the coin's own price and the date, so cost bases,
+// taxes and backtests stay consistent. Trades pay the normal crypto fee and slippage.
+const SHORTS = { 'BTC-S': { of: 'BTC', k: 1e7 }, 'ETH-S': { of: 'ETH', k: 1e6 } };
+const SHORT_EPOCH = Date.UTC(2026, 0, 1);
 
 // Benchmark ghosts: SPY judges the Stock Pool and BTC judges the Crypto Pool. The legacy 50/50 ghost is retained
 // for old yearbook compatibility but is no longer entered in ranked seasons.

@@ -8,7 +8,7 @@ function fetchMarket_(cfg) {
   const stocks = uni.filter(u => u.type === 'stock');
   const cryptos = uni.filter(u => u.type === 'crypto');
   const stocksOpen = !cfg.REQUIRE_MARKET_HOURS || isUsMarketOpen_();
-  const assets = [];
+  const assets = [], shortSrc = {};
 
   // Stocks: live price from GOOGLEFINANCE, daily history from Yahoo (GOOGLEFINANCE history is blocked for scripts)
   const gf = googleFinancePrices_(stocks);
@@ -45,15 +45,50 @@ function fetchMarket_(cfg) {
     const a = buildAsset_(u, h, live, ready);
     a.cmc = cmc[u.sym] || null;
     assets.push(a);
+    shortSrc[u.sym] = { h, live, ready };
   });
 
   try { attachNews_(assets, cfg); } catch (e) { warn.push('News: ' + e.message); }
+  // Short tokens are built after the news pass (no extra searches): they reuse their coin's headlines, sign flipped.
+  Object.keys(SHORTS).forEach(sym => {
+    const S = SHORTS[sym], src = shortSrc[S.of];
+    if (!src) return;
+    assets.push(shortAsset_(sym, src.h, src.live, src.ready, cfg, Date.now()));
+  });
+  invertNews_(assets);
   const macro = { fngCrypto: safe_(cryptoFng_, warn), fngStock: safe_(stockFng_, warn) };
   const bySym = {};
   assets.forEach(a => bySym[a.sym] = a);
   const lead = t => bySym[t === 'stock' ? 'SPY' : 'BTC'] || assets.find(a => a.type === t);
   macro.regime = { stock: regime_(lead('stock'), macro.fngStock), crypto: regime_(lead('crypto'), macro.fngCrypto) };
   return { assets, bySym, macro, stocksOpen, warn };
+}
+
+/* ---------- shorts: inverse ETFs and crypto short tokens ---------- */
+
+function shortPrice_(k, coin, t, cfg) {
+  const days = Math.max(0, (t - SHORT_EPOCH) / 864e5);
+  return k / coin * Math.pow(1 - (+cfg.SHORT_FUNDING_DAILY || 0), days);
+}
+
+// A short token as an asset: its history is the coin's history inverted (the coin's daily low is the token's high).
+function shortAsset_(sym, h, live, ready, cfg, now) {
+  const S = SHORTS[sym];
+  const hs = h && h.bars ? { src: h.src, bars: h.bars.map(b => [shortPrice_(S.k, b[0], b[4] || now, cfg), shortPrice_(S.k, b[2] || b[0], b[4] || now, cfg),
+    shortPrice_(S.k, b[1] || b[0], b[4] || now, cfg), b[3], b[4]]) } : null;
+  const a = buildAsset_({ sym, type: 'crypto', news: null }, hs, shortPrice_(S.k, live, now, cfg), ready, now);
+  a.short = true; a.of = S.of;
+  return a;
+}
+
+// Bets against a market read that market's news upside down, so Headline Hank never buys a short on good news.
+function invertNews_(assets) {
+  const bySym = {}; assets.forEach(a => bySym[a.sym] = a);
+  assets.forEach(a => {
+    const base = INVERSE[a.sym] && bySym[INVERSE[a.sym]];
+    if (!base || !base.news) return;
+    a.news = Object.assign({}, base.news, { score: typeof base.news.score === 'number' ? -base.news.score : base.news.score });
+  });
 }
 
 /* ---------- market weather ---------- */
