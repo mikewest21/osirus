@@ -76,7 +76,9 @@ function shortAsset_(sym, h, live, ready, cfg, now) {
   const S = SHORTS[sym];
   const hs = h && h.bars ? { src: h.src, bars: h.bars.map(b => [shortPrice_(S.k, b[0], b[4] || now, cfg), shortPrice_(S.k, b[2] || b[0], b[4] || now, cfg),
     shortPrice_(S.k, b[1] || b[0], b[4] || now, cfg), b[3], b[4]]) } : null;
-  const a = buildAsset_({ sym, type: 'crypto', news: null }, hs, shortPrice_(S.k, live, now, cfg), ready, now);
+  // buildAsset_'s turn-of-month check calls Utilities.formatDate, which only accepts a Date (a number throws and
+  // aborts the whole round, as it did on Dec 5 at 12:16 AM ET).
+  const a = buildAsset_({ sym, type: 'crypto', news: null }, hs, shortPrice_(S.k, live, now, cfg), ready, new Date(now));
   a.short = true; a.of = S.of;
   return a;
 }
