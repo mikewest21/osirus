@@ -264,7 +264,9 @@ function stratGreta_(c) {
   const scored = pool.map(a => {
     if (a.er20 == null || !a.vol20) { seen_(c, a.sym, false, 'not enough history to judge'); return null; }
     const k = costs_(a.type, c.cfg), cost = 2 * k.slip + 2 * k.rate + k.sellExtra;
-    const step = Math.min(0.08, Math.max(cost * 1.5, a.vol20 * P.stepSwing, 0.004));
+    // Stocks cost ~0.05% a round trip, so half a day's swing is plenty; a full day's swing (≈2% on SPY in Dec 2026)
+    // left her waiting days for the first rung. Crypto's ~2% round trip still needs the wide step.
+    const step = Math.min(0.08, Math.max(cost * 1.5, a.vol20 * P.stepSwing * (a.type === 'stock' ? 0.5 : 1), 0.004));
     const score = (a.vol20 / step) * (step - cost) * (1 - a.er20) * (a.type === 'stock' ? 5 / 7 : 1);
     return { a, step, cost, score, why: 'sideways ' + (1 - a.er20).toFixed(2) + ', swings ' + pct_(a.vol20, true) + '/day, step ' + pct_(step, true) +
       ', costs ' + pct_(cost, true) + ' per buy+sell → grid score ' + (score * 1000).toFixed(2) + ' (per $1k per day)' };
@@ -546,11 +548,35 @@ function stratCal_(c) {
   return o;
 }
 
+// 🐻 Bear-market hunter: when SPY is in a downtrend (under its 50-day average, with the 20-day under the 50-day and a
+// falling week), buy the inverse ETFs, which gain as stocks fall. Cover when SPY climbs back over its 20-day
+// average (plus a small band so a price sitting on the line doesn't flip him in and out), or on a stop.
+function stratGus_(c) {
+  const P = c.params, o = [], spy = c.bySym.SPY;
+  const inv = c.assets.filter(a => INVERSE[a.sym]);
+  if (!spy || !spy.sma20 || !spy.sma50) { inv.forEach(a => seen_(c, a.sym, false, 'not enough SPY history to read the trend')); return o; }
+  const off50 = spy.price / spy.sma50 - 1, bear = spy.price < spy.sma50 && spy.sma20 < spy.sma50 && (spy.ret5 || 0) < 0;
+  const recovered = spy.price > spy.sma20 * (1 + P.band);
+  const weather = 'SPY ' + pct_(off50) + ' vs its 50-day average, 20-day ' + (spy.sma20 < spy.sma50 ? 'under' : 'over') + ' the 50-day, ' + pct_(spy.ret5 || 0) + ' this week';
+  Object.keys(c.holdings).forEach(s => {
+    const a = c.bySym[s];
+    if (!a) return;
+    const g = a.price / c.holdings[s].avgCost - 1;
+    if (!INVERSE[s]) o.push({ sym: s, side: 'SELL', frac: 1, why: s + ' is not a bet against the market' });
+    else if (g <= -P.stop) o.push({ sym: s, side: 'SELL', frac: 1, why: 'the rally hit my ' + pct_(P.stop, true) + ' stop on ' + s + ' (' + pct_(g) + ')', urgent: true });
+    else if (recovered) o.push({ sym: s, side: 'SELL', frac: 1, why: 'SPY climbed back over its 20-day average; covering ' + s + ' at ' + pct_(g) });
+    else kept_(c, s, pct_(g) + ' on the short side; ' + weather);
+  });
+  inv.filter(a => !c.holdings[a.sym] && seen_(c, a.sym, bear && a.tradable, (bear ? 'downtrend: ' : 'no downtrend: ') + weather))
+    .forEach(a => o.push({ sym: a.sym, side: 'BUY', usd: c.equity * P.size, why: 'stocks are sliding (' + weather + '); ' + a.sym + ' rises as they fall' }));
+  return o;
+}
+
 const STRATEGIES = {
   G_SPY: ghost_({ SPY: 1 }), G_BTC: ghost_({ BTC: 1 }), G_MIX: ghost_({ SPY: 0.5, BTC: 0.5 }),
   MOMO: stratMomo_, VAL: stratVal_, CASS: stratCass_, HANK: stratHank_,
   QUANT: stratQuant_, DANA: stratDana_, BELLA: stratBella_, WES: stratWes_, GRID: stratGreta_, SCALP: stratNick_, STACK: stratStack_,
-  PAIR: stratMira_, BAND: stratBea_, TREND: stratToby_, VOLT: stratStella_, CAL: stratCal_
+  PAIR: stratMira_, BAND: stratBea_, TREND: stratToby_, VOLT: stratStella_, CAL: stratCal_, BEAR: stratGus_
 };
 
 /* ---------- helpers ---------- */

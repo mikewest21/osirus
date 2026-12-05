@@ -6,7 +6,7 @@
  */
 
 const BOARD_ROWS = 64;
-const GENES = ['momentum', 'reversion', 'fear', 'news', 'breakout', 'volume', 'factor', 'dca', 'spread', 'band', 'trend', 'calm', 'calendar', 'scalp', 'grid'];
+const GENES = ['momentum', 'reversion', 'fear', 'news', 'breakout', 'volume', 'factor', 'dca', 'spread', 'band', 'trend', 'calm', 'calendar', 'scalp', 'grid', 'bear'];
 const GENE_LORE = {
   momentum:  { epithet: 'the Swift',       emoji: '🔥', word: 'momentum' },
   reversion: { epithet: 'the Patient',     emoji: '🕯️', word: 'buying the dip' },
@@ -22,7 +22,8 @@ const GENE_LORE = {
   calm:      { epithet: 'the Even-Keeled', emoji: '⚖️', word: 'calm, low-volatility assets' },
   calendar:  { epithet: 'Almanac-Wise',    emoji: '📅', word: 'the turn of the month' },
   scalp:     { epithet: 'Quickblade',      emoji: '🪙', word: 'quick scalps' },
-  grid:      { epithet: 'the Latticed',    emoji: '🧇', word: 'grid ladders' }
+  grid:      { epithet: 'the Latticed',    emoji: '🧇', word: 'grid ladders' },
+  bear:      { epithet: 'Grizzlyheart',    emoji: '🐻', word: 'betting on falls' }
 };
 const FIRST_NAMES = ['Vyra', 'Kaelen', 'Sorrel', 'Maelis', 'Torvin', 'Ysolde', 'Branick', 'Elowen', 'Corvane', 'Isra',
   'Draven', 'Seraphine', 'Aldric', 'Nyxa', 'Rowan', 'Talia', 'Oberic', 'Liora', 'Garrow', 'Anwen'];
@@ -54,7 +55,8 @@ const FOUNDERS = {
   BAND:  { house: 'Elastica',     dna: dna_({ band: 1, reversion: 0.3 }, { positionSize: 0.25, stopLoss: 0.08 }) },
   TREND: { house: 'Longshell',    dna: dna_({ trend: 1, momentum: 0.3 }, { positionSize: 0.3, sellThreshold: -0.1, stopLoss: 0.12 }) },
   VOLT:  { house: 'Evenkeel',     dna: dna_({ calm: 1, dca: 0.5 }, { positionSize: 0.35, maxPositions: 2, stopLoss: 0 }) },
-  CAL:   { house: 'Almanac',      dna: dna_({ calendar: 1, dca: 0.3 }, { positionSize: 0.4, stopLoss: 0 }) }
+  CAL:   { house: 'Almanac',      dna: dna_({ calendar: 1, dca: 0.3 }, { positionSize: 0.4, stopLoss: 0 }) },
+  BEAR:  { house: 'Ursa',         dna: dna_({ bear: 1 }, { positionSize: 0.4, stopLoss: 0.06, universe: 'stock' }) }
 };
 
 // Genomes saved before a gene existed get it at 0, so old Challengers keep trading exactly as before.
@@ -181,7 +183,10 @@ function geneSignals_(a, c, fac, pool) {
     factor: fac[a.sym] != null ? clamp_(fac[a.sym] / 2) : 0,
     dca: a.sym === 'BTC' || a.sym === 'SPY' ? 1 : 0,
     scalp: scalpSignal_(a, c),
-    grid: gridSignal_(a, c)
+    grid: gridSignal_(a, c),
+    // 🐻 Bear gene: an inverse ETF scores as strongly as its index is trending down; ordinary assets score 0.
+    bear: INVERSE[a.sym] && c.bySym[INVERSE[a.sym]] && c.bySym[INVERSE[a.sym]].sma50
+      ? (b => clamp_((1 - b.price / b.sma50) * 12 + (b.sma20 < b.sma50 ? 0.3 : -0.3)))(c.bySym[INVERSE[a.sym]]) : 0
   };
 }
 

@@ -49,6 +49,8 @@ const DEFAULT_UNIVERSE = [
   ['AMZN', 'stock', 'NASDAQ:AMZN', 'AMZN', '', 'Amazon stock'],
   ['CRWV', 'stock', 'NASDAQ:CRWV', 'CRWV', '', 'CoreWeave stock AI cloud'],
   ['SPY', 'stock', 'NYSEARCA:SPY', 'SPY', '', 'S&P 500 stock market'],
+  ['SH', 'stock', 'NYSEARCA:SH', 'SH', '', 'ProShares Short S&P500 inverse ETF'],
+  ['PSQ', 'stock', 'NYSEARCA:PSQ', 'PSQ', '', 'ProShares Short QQQ Nasdaq inverse ETF'],
   ['BTC', 'crypto', '', '', 'bitcoin', 'Bitcoin'],
   ['ETH', 'crypto', '', '', 'ethereum', 'Ethereum'],
   ['SOL', 'crypto', '', '', 'solana', 'Solana crypto'],
@@ -122,8 +124,16 @@ const BOTS = [
   { id: 'CAL', name: 'Almanac Al', emoji: '📅', strategy: 'Calendar trader: holds the benchmark around the turn of each month, when pay-day money tends to flow in',
     bio: 'Keeps a farmer’s almanac for markets. Plants on the last day of the month and harvests three days later.',
     lines: { buy: ['By the almanac, the month is turning. Planting now.', 'Pay-day money’s coming. Always does.'],
-             sell: ['Harvest’s in. Back on the porch till month’s end.', 'Window’s closed. The almanac says rest.'] } }
+             sell: ['Harvest’s in. Back on the porch till month’s end.', 'Window’s closed. The almanac says rest.'] } },
+  { id: 'BEAR', name: 'Grizzly Gus', emoji: '🐻', pools: ['stock'],
+    strategy: 'Bear-market hunter: when the stock market trends down, buys inverse ETFs (SH, PSQ) that rise as it falls; covers when it recovers',
+    bio: 'A gruff mountain trapper who loves a falling market. Hibernates through rallies and wakes up hungry when stocks slide.',
+    lines: { buy: ['Market’s sliding. Time to feast.', 'Red candles? That’s dinner.'],
+             sell: ['Bulls are back. Back to the den.', 'Feast’s over. Hibernating.'] } }
 ];
+
+// Inverse ETFs and the index each one moves against. They rise when that index falls, so buying them is a bet on a decline.
+const INVERSE = { SH: 'SPY', PSQ: 'SPY' };
 
 // Benchmark ghosts: SPY judges the Stock Pool and BTC judges the Crypto Pool. The legacy 50/50 ghost is retained
 // for old yearbook compatibility but is no longer entered in ranked seasons.

@@ -53,6 +53,8 @@ const LEVERS = {
   VOLT: { stockVol: [0.12, 0.06, 0.2, 0.02, 'yearly swing size aimed for in stocks', 0], cryptoVol: [0.4, 0.2, 0.6, 0.05, 'yearly swing size aimed for in crypto', 0],
     trendCut: [0.5, 0, 1, 0.25, 'share of the position kept while under the 50-day average', 0],
     band: [0.1, 0.05, 0.25, 0.05, 'weight drift needed before resizing', -1] },
+  BEAR: { size: [0.4, 0.15, 0.4, 0.05, 'share of the portfolio in each inverse ETF', 0], stop: [0.06, 0.03, 0.15, 0.01, 'stop-loss on an inverse ETF', -1],
+    band: [0.01, 0, 0.03, 0.005, 'how far over its 20-day average SPY must climb before he covers', 1] },
   CAL: { size: [0.9, 0.5, 0.95, 0.05, 'share of the portfolio held in the window', 0],
     minEdge: [0, -0.002, 0.003, 0.001, 'how much better window days must have been (daily) to trust the habit', -1] }
 };
@@ -62,7 +64,7 @@ const GENOME_LEVERS = {
   positionSize: [null, 0.1, 0.4, 0.05, 'share of the portfolio per buy', 0], maxPositions: [null, 1, 5, 1, 'positions held at once', 1],
   stopLoss: [null, 0, 0.3, 0.03, 'stop-loss (0 = none)', -1], takeProfit: [null, 0, 0.4, 0.05, 'profit target (0 = none)', -1]
 };
-const TWIN_MIN_DAYS = 10, TWIN_P = 0.2;
+const TWIN_MIN_DAYS = 10, TWIN_P = 0.2, TWIN_IDLE_DAYS = 4;
 const NOTEBOOK = "Coach's Notebook", STUDY = 'Study Hall', TWINS = '_twins';
 const NB_HEADERS = ['ID', 'Date', 'Bot', 'Lever', 'From', 'To', 'Reason', 'Coach', 'Status', 'Started', 'Ended', 'Bot return', 'Twin return', 'p', 'Result'];
 
@@ -155,9 +157,12 @@ function startTwin_(def, idea, bots, lots) {
 // Adopt or reject once a twin has TWIN_MIN_DAYS daily returns (they may span a season change).
 function judgeTwin_(tw) {
   const s = twinSeries_(tw);
-  if (s.pairs.length < TWIN_MIN_DAYS) return null;
   const ex = s.pairs.map(p => p[1] - p[0]), botRet = s.botRet, twinRet = s.twinRet;
   const same = ex.every(e => Math.abs(e) < 1e-9);   // the change never came into play
+  // A change that hasn't mattered once in TWIN_IDLE_DAYS frees the slot early, so the coach can try another idea
+  // (before Dec 2026 half the tests sat out all 10 days as "no difference" and the coach went quiet).
+  if (same && s.pairs.length >= TWIN_IDLE_DAYS) return { adopt: false, same: true, p: 1, botRet, twinRet, days: ex.length };
+  if (s.pairs.length < TWIN_MIN_DAYS) return null;
   const p = same ? 1 : signFlipP_(ex), adopt = !same && twinRet > botRet && p < TWIN_P;
   return { adopt, same, p, botRet, twinRet, days: ex.length };
 }

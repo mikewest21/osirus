@@ -117,7 +117,8 @@ const VOICES = {
   STACK: 'patient vault keeper, talks in units and harvests, quietly confident',
   PAIR: 'calm Scandinavian, "ja", balanced sentences about twins and mirrors', BAND: 'upbeat yoga teacher, "breathe", "stretch", "release"',
   TREND: 'slow-talking Texas rancher, "reckon", "partner", herds and trails', VOLT: 'calm airline captain, "folks", turbulence and cruising altitude',
-  CAL: 'folksy farmer with an almanac, "by the almanac", seasons and planting'
+  CAL: 'folksy farmer with an almanac, "by the almanac", seasons and planting',
+  BEAR: 'gruff mountain trapper who loves falling markets, growls about feasts, dens and hibernating through rallies'
 };
 
 // Trash talk for the Arena, written by the LLM once per round and cached.
